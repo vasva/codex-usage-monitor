@@ -151,7 +151,7 @@ test("falls back to defaults when critical is not below warning", () => {
 test("manifest exposes the display setting and independent threshold defaults", () => {
   const settings = manifest.contributes.configuration.properties;
 
-  assert.equal(manifest.version, "1.0.0");
+  assert.equal(manifest.version, "1.0.1");
   assert.deepEqual(settings["codexUsageMonitor.statusBar.displayWindows"].enum, [
     "both",
     "fiveHour",
