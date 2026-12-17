@@ -1,5 +1,18 @@
 const { spawn } = require("node:child_process");
 const os = require("node:os");
+const { version } = require("./package.json");
+const { remainingPercentValue } = require("./statusBarUsage");
+
+function getCodexWindows(response) {
+  const buckets = response?.rateLimitsByLimitId ?? response?.rate_limits_by_limit_id;
+  const values = buckets && typeof buckets === "object" ? Object.values(buckets) : [];
+  const codexBucket = values.find((bucket) => bucket?.limitId === "codex") ??
+    buckets?.codex ??
+    response?.rateLimits ??
+    response?.rate_limits;
+
+  return [codexBucket?.primary, codexBucket?.secondary].filter(Boolean);
+}
 
 class CodexUsageClient {
   constructor(executable, callbacks) {
@@ -11,6 +24,7 @@ class CodexUsageClient {
     this.pending = new Map();
     this.refreshTimer = undefined;
     this.refreshInProgress = false;
+    this.consecutiveFailures = 0;
     this.disposed = false;
   }
 
@@ -25,15 +39,15 @@ class CodexUsageClient {
     this.child.stderr.on("data", () => {});
     this.child.on("error", () => this.failPendingRequests(new Error("Codex app-server failed")));
     this.child.on("exit", () => {
-      this.failPendingRequests(new Error("Codex app-server stopped"));
-      if (!this.disposed) this.callbacks.onExit();
+      this.child = undefined;
+      this.disconnect();
     });
 
     await this.request("initialize", {
       clientInfo: {
         name: "codex-usage-monitor",
         title: "Codex Usage Monitor",
-        version: "0.0.1"
+        version
       }
     });
     this.writeMessage({ method: "initialized", params: {} });
@@ -50,9 +64,19 @@ class CodexUsageClient {
       const response = await this.request("account/rateLimits/read", {
         excludeResetCreditDetails: true
       });
+      if (this.disposed) return;
+      if (!getCodexWindows(response).some((window) => remainingPercentValue(window) !== undefined)) {
+        throw new Error("Codex usage windows unavailable");
+      }
+      this.consecutiveFailures = 0;
       this.callbacks.onUsage(response);
     } catch {
-      this.callbacks.onUnavailable();
+      if (this.disposed) return;
+      if (++this.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+        this.disconnect();
+      } else {
+        this.callbacks.onUnavailable();
+      }
     } finally {
       this.refreshInProgress = false;
     }
@@ -122,6 +146,12 @@ class CodexUsageClient {
     this.pending.clear();
   }
 
+  disconnect() {
+    if (this.disposed) return;
+    this.dispose();
+    this.callbacks.onExit();
+  }
+
   dispose() {
     this.disposed = true;
     if (this.refreshTimer) clearInterval(this.refreshTimer);
@@ -133,7 +163,9 @@ class CodexUsageClient {
 }
 
 const POLL_INTERVAL_MS = 20_000;
+const MAX_CONSECUTIVE_FAILURES = 3;
 
 module.exports = {
-  CodexUsageClient
+  CodexUsageClient,
+  getCodexWindows
 };

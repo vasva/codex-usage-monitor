@@ -3,7 +3,7 @@
   "displayName": "bm.Codex Usage Monitor",
   "description": "A compact Codex usage indicator for the VS Code status bar.",
   "icon": "images/westbohemia-logo-drawn-cap-plane-transparent-128.png",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "vasvasnr",
   "license": "MIT",
   "repository": {

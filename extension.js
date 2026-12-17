@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vscode = require("vscode");
-const { CodexUsageClient } = require("./usageClient");
+const { CodexUsageClient, getCodexWindows } = require("./usageClient");
 const {
   getStatusBarPresentation,
   normalizeThresholds,
@@ -121,17 +121,6 @@ function usageBar(window, color, label) {
   const image = `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
   return `<img src="${image}" alt="${label}: ${remaining} remaining" width="120" height="8">`;
-}
-
-function getCodexWindows(response) {
-  const buckets = response?.rateLimitsByLimitId ?? response?.rate_limits_by_limit_id;
-  const values = buckets && typeof buckets === "object" ? Object.values(buckets) : [];
-  const codexBucket = values.find((bucket) => bucket?.limitId === "codex") ??
-    buckets?.codex ??
-    response?.rateLimits ??
-    response?.rate_limits;
-
-  return [codexBucket?.primary, codexBucket?.secondary].filter(Boolean);
 }
 
 function renderUsage(statusItem, response) {
