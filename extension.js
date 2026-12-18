@@ -4,9 +4,9 @@ const vscode = require("vscode");
 const { CodexUsageClient, getCodexWindows } = require("./usageClient");
 const {
   getStatusBarPresentation,
-  normalizeThresholds,
-  remainingPercent
+  normalizeThresholds
 } = require("./statusBarUsage");
+const { usageTooltip } = require("./usageTooltip");
 
 const CODEX_EXTENSION_ID = "openai.chatgpt";
 const POLL_INTERVAL_MS = 60_000;
@@ -72,57 +72,6 @@ function getStatusBarSettings() {
   };
 }
 
-function resetCountdown(window) {
-  const resetsAt = window?.resetsAt ?? window?.resets_at;
-  if (typeof resetsAt !== "number" || !Number.isFinite(resetsAt) || resetsAt <= 0) {
-    return "time unavailable";
-  }
-
-  const minutesRemaining = Math.max(0, Math.ceil((resetsAt * 1000 - Date.now()) / 60_000));
-  if (minutesRemaining === 0) return "now";
-  if (minutesRemaining < 24 * 60) {
-    const hours = Math.floor(minutesRemaining / 60);
-    const minutes = minutesRemaining % 60;
-    return `${hours}h ${minutes}m`;
-  }
-
-  const days = Math.floor(minutesRemaining / (24 * 60));
-  const hours = Math.floor((minutesRemaining % (24 * 60)) / 60);
-  return `${days}d ${hours}h`;
-}
-
-function resetOccurrence(window) {
-  const resetsAt = window?.resetsAt ?? window?.resets_at;
-  if (typeof resetsAt !== "number" || !Number.isFinite(resetsAt) || resetsAt <= 0) {
-    return "time unavailable";
-  }
-
-  const resetDate = new Date(resetsAt * 1000);
-  if (!Number.isFinite(resetDate.getTime())) return "time unavailable";
-
-  const time = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).format(resetDate);
-  const now = new Date();
-  const sameDay = resetDate.getFullYear() === now.getFullYear() &&
-    resetDate.getMonth() === now.getMonth() &&
-    resetDate.getDate() === now.getDate();
-
-  return sameDay ? time : `${resetDate.getDate()}.${resetDate.getMonth() + 1} at ${time}`;
-}
-
-function usageBar(window, color, label) {
-  const remaining = remainingPercent(window);
-  const percent = Number.parseInt(remaining, 10);
-  const fillWidth = Number.isFinite(percent) ? percent * 1.2 : 0;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="8" viewBox="0 0 120 8"><rect width="120" height="8" rx="4" fill="${color}" fill-opacity="0.25"/><rect width="${fillWidth}" height="8" rx="4" fill="${color}"/></svg>`;
-  const image = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-
-  return `<img src="${image}" alt="${label}: ${remaining} remaining" width="120" height="8">`;
-}
-
 function renderUsage(statusItem, response) {
   const windows = getCodexWindows(response);
   const fiveHourWindow = windows.find((window) =>
@@ -133,19 +82,10 @@ function renderUsage(statusItem, response) {
   );
 
   const presentation = getStatusBarPresentation({ fiveHourWindow, weeklyWindow, ...getStatusBarSettings() });
-  const { visibleFiveHourWindow, visibleWeeklyWindow } = presentation;
   statusItem.text = presentation.text;
   statusItem.color = presentation.color;
 
-  const fiveHourTooltip = visibleFiveHourWindow
-    ? `\n\n&nbsp;&nbsp;5-hour window: **${remainingPercent(visibleFiveHourWindow)} remaining**&nbsp;&nbsp;  \n<table width="100%"><tr><td>&nbsp;&nbsp;${usageBar(visibleFiveHourWindow, "#f59e0b", "5-hour window")}</td><td align="right">in ${resetCountdown(visibleFiveHourWindow)} (resets ${resetOccurrence(visibleFiveHourWindow)})&nbsp;&nbsp;</td></tr></table>`
-    : "";
-  const weeklyTooltip = visibleWeeklyWindow
-    ? `\n\n&nbsp;&nbsp;Weekly window: **${remainingPercent(visibleWeeklyWindow)} remaining**&nbsp;&nbsp;  \n<table width="100%"><tr><td>&nbsp;&nbsp;${usageBar(visibleWeeklyWindow, "#40e0d0", "Weekly window")}</td><td align="right">in ${resetCountdown(visibleWeeklyWindow)} (resets ${resetOccurrence(visibleWeeklyWindow)})&nbsp;&nbsp;</td></tr></table>`
-    : "";
-  const tooltip = new vscode.MarkdownString(
-    `<table width="1"><tr><td width="1" height="4"></td></tr></table>\n\n&nbsp;&nbsp;**Codex remaining usage**&nbsp;&nbsp;${fiveHourTooltip}${weeklyTooltip}\n\n<table width="1"><tr><td width="1" height="4"></td></tr></table>`
-  );
+  const tooltip = new vscode.MarkdownString(usageTooltip(presentation));
   tooltip.supportHtml = true;
   statusItem.tooltip = tooltip;
 }

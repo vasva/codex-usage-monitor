@@ -6,9 +6,14 @@ A small Visual Studio Code extension that shows the remaining Codex usage in the
 
 ![Codex usage tooltip and status bar indicator in Visual Studio Code](https://www.westbohemia.com/developer/codex-usage-monitor/assets/codex-usage-monitor-overview.png)
 
-## What's new in 1.0.1
+## What's new in 1.1.0
 
-After a plan change, the status bar could get stuck showing `5h --% | w --%` until you restarted VS Code. The monitor now reconnects automatically after three consecutive attempts without usable usage data. If Codex reports only a weekly limit, the default view shows just that limit.
+Hover over the status bar indicator to compare **how much usage you have left** with **how long until your limit resets**.
+
+- The solid bar shows your remaining allowance.
+- The thinner bar below it fills from left to right as time passes. Each segment represents one hour in the five-hour window or one day in the weekly window. The unfilled portion shows the time left until reset.
+
+For example, with 2 hours and 30 minutes left in a five-hour window, two segments are full and the third is half full. If Codex doesn't provide a reset time, the tooltip still shows your remaining allowance.
 
 ## Status bar settings
 
